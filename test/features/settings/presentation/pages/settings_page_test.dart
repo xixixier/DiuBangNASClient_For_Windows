@@ -20,7 +20,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 对外接口：main。
 void main() {
   group('SettingsPage', () {
-    testWidgets('shows backup task entry and triggers callback', (tester) async {
+    testWidgets('shows backup task entry and triggers callback', (
+      tester,
+    ) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final keyValueStore = KeyValueStore(prefs: prefs);
@@ -43,6 +45,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: SettingsPage(
+            showServerCertificate: false,
             onBackupTap: () {
               tapped = true;
             },

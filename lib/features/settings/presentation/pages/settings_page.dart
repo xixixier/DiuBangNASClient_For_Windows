@@ -24,6 +24,7 @@ import '../../../benchmark/benchmark_feature.dart';
 import '../../../backup/presentation/cubit/backup_cubit.dart';
 import '../../../backup/presentation/pages/backup_page.dart';
 import '../../../transfer/presentation/cubit/transfer_cubit.dart';
+import '../widgets/server_info_tile.dart';
 
 class SettingsPage extends StatelessWidget {
   final VoidCallback? onBackupTap;
@@ -31,7 +32,11 @@ class SettingsPage extends StatelessWidget {
   final ClientIdentityService? clientIdentityService;
   final DeviceIdentityService? deviceIdentityService;
 
+  /// 是否显示「服务器证书指纹」卡片（测试里关掉以免依赖 serviceLocator）。
+  final bool showServerCertificate;
+
   const SettingsPage({
+    this.showServerCertificate = true,
     super.key,
     this.onBackupTap,
     this.userProfileStore,
@@ -98,6 +103,10 @@ class SettingsPage extends StatelessWidget {
                       deviceIdentityService: deviceIdentity,
                     ),
                     const SizedBox(height: 24),
+                    if (showServerCertificate) ...[
+                      const ServerCertificateFingerprintTile(),
+                      const SizedBox(height: 24),
+                    ],
                     _SettingsEntryTile(
                       icon: Icons.backup_table_outlined,
                       title: '文件备份',

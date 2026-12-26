@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import '../storage/secure_store.dart';
 
 class TrustedServerRecord {
@@ -76,6 +78,9 @@ class TrustedServerStore {
   static const _storageKey = 'trusted_server_records_v1';
 
   final SecureStore _secureStore;
+
+  /// 信任记录每次变化（重新配对、证书轮换、清空）都会加一，界面据此刷新。
+  final ValueNotifier<int> changes = ValueNotifier<int>(0);
   bool _initialized = false;
   List<TrustedServerRecord> _records = const [];
 
@@ -183,12 +188,14 @@ class TrustedServerStore {
     // 最近配对的放在最后，findByServerUrl 从后往前找
     _records = [...others, updatedRecord];
     await _persist();
+    changes.value++;
   }
 
   Future<void> clear() async {
     _records = const [];
     _initialized = true;
     await _secureStore.delete(_storageKey);
+    changes.value++;
   }
 
   Future<void> _persist() async {
