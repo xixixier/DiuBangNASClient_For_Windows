@@ -141,6 +141,7 @@ class PairingClient {
       baseUrl: qrData.serverUrl,
       rootCaPem: certificate,
       caSha256: qrData.caFingerprint,
+      pinSource: TrustedServerRecord.pinSourceQr,
     );
 
     // 4. 请求设备注册令牌
@@ -174,10 +175,7 @@ class PairingClient {
   }) async {
     final normalizedServerUrl = serverUrl.trim();
     if (normalizedServerUrl.isEmpty) {
-      throw const AppException(
-        code: 'MISSING_SERVER_URL',
-        message: '请输入服务器地址',
-      );
+      throw const AppException(code: 'MISSING_SERVER_URL', message: '请输入服务器地址');
     }
 
     final trimmedUsername = username.trim();
@@ -281,6 +279,7 @@ class PairingClient {
         baseUrl: baseUrl.trim(),
         rootCaPem: rootCaPem,
         caSha256: resolvedCaSha256,
+        pinSource: TrustedServerRecord.pinSourceCredential,
       );
 
       return PairingResult(

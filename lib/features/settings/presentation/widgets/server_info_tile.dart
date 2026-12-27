@@ -2,8 +2,8 @@
 /// 对外接口：ServerCertificateInfo、resolveServerCertificateInfo、ServerCertificateFingerprintTile
 ///
 /// 用途：其他应用（如积微的 WebDAV 同步）首次连接丢棒服务器时会显示它看到的证书指纹，
-/// 用户在这里逐组核对，一致才继续。指纹来自配对时安全取得并固定（pin）的根证书，
-/// 与服务端局域网广播里的 caSha256 是同一个值；重新配对或证书轮换后随信任记录更新。
+/// 用户在这里逐组核对，一致才继续。指纹只来自配对时安全取得、已验证并固定（pin）的根证书，
+/// 绝不使用未认证的局域网广播值；重新配对或证书轮换后随信任记录更新。
 library;
 
 import 'dart:async';
@@ -22,6 +22,7 @@ class ServerCertificateInfo {
     required this.serverName,
     required this.serverUrl,
     required this.fingerprint,
+    this.pinSource = '',
   });
 
   final String serverName;
@@ -30,11 +31,14 @@ class ServerCertificateInfo {
   /// 小写 64 位十六进制；没有可用证书时为 null。
   final String? fingerprint;
 
+  /// 见 [TrustedServerRecord.pinSource]。
+  final String pinSource;
+
   String? get displayFingerprint => CertificateFingerprint.display(fingerprint);
 }
 
-/// 当前服务器的证书信息。优先用信任记录里固定的根证书现算（就是 TLS 校验所用的那张），
-/// 其次用记录里的 caSha256，最后用节点上的 certificateSha256。未连接任何服务器时返回 null。
+/// 当前服务器的证书信息：指纹只由信任记录里配对时固定的根证书 PEM 现算。
+/// 未连接任何服务器时返回 null；已连接但没有已配对的根证书时 fingerprint 为 null。
 ServerCertificateInfo? resolveServerCertificateInfo({
   required UnifiedNodeStore nodeStore,
   required TrustedServerStore trustedServerStore,
@@ -46,12 +50,11 @@ ServerCertificateInfo? resolveServerCertificateInfo({
   final record =
       (serverId == null ? null : trustedServerStore.findByServerId(serverId)) ??
       (url.isEmpty ? null : trustedServerStore.findByServerUrl(url));
-  final fingerprint =
-      (record == null
-          ? null
-          : CertificateFingerprint.sha256OfPem(record.rootCaPem)) ??
-      CertificateFingerprint.normalize(record?.caSha256) ??
-      CertificateFingerprint.normalize(node.server?.certificateSha256);
+  // 只用配对时固定并已验证的根证书（TLS 校验用的就是它）。不退回记录里的 caSha256
+  // 字符串，也不退回节点上的 certificateSha256（可能来自未认证的局域网广播）。
+  final fingerprint = record == null
+      ? null
+      : CertificateFingerprint.sha256OfPem(record.rootCaPem);
   final name = node.identity.displayName.trim().isNotEmpty
       ? node.identity.displayName.trim()
       : (record?.serverName ?? '');
@@ -59,6 +62,7 @@ ServerCertificateInfo? resolveServerCertificateInfo({
     serverName: name,
     serverUrl: url.isNotEmpty ? url : (record?.lastBaseUrl ?? ''),
     fingerprint: fingerprint,
+    pinSource: record?.pinSource ?? '',
   );
 }
 
@@ -203,10 +207,17 @@ class _ServerCertificateFingerprintTileState
                         ),
                       )
                     else
+                      Text('连接服务器后显示', style: secondary),
+                    if (display != null) ...[
+                      const SizedBox(height: 6),
                       Text(
-                        info == null ? '连接服务器后显示' : '暂无证书信息，重新配对后显示',
+                        info!.pinSource == TrustedServerRecord.pinSourceQr
+                            ? '扫码配对时已与二维码核验。'
+                            : '账号密码注册时首次信任；可在服务端「设置 › 服务器证书指纹」核对一致。',
+                        key: const ValueKey('server-cert-pin-source'),
                         style: secondary,
                       ),
+                    ],
                     const SizedBox(height: 8),
                     Text('其他应用首次连接这台服务器时，逐组核对指纹一致再继续。', style: secondary),
                   ],

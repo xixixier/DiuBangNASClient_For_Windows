@@ -108,7 +108,7 @@ void main() {
       );
     });
 
-    test('取信任记录里固定的根证书；重新配对（证书轮换）后随之更新', () async {
+    test('只取信任记录里固定的根证书；重新配对后随之更新，无根证书时不退回广播值', () async {
       final trust = TrustedServerStore(secureStore: _MemorySecureStore());
       await trust.initialize();
       final nodes = UnifiedNodeStore()..applyCurrentSession(_session());
@@ -128,20 +128,18 @@ void main() {
       expect(info.displayFingerprint, _expectedDisplay);
       expect(info.serverName, 'MiniNAS');
 
-      // 轮换：记录里没有可解析的 PEM 时退回 caSha256
-      const rotated =
-          'aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999';
+      // 记录里没有可解析的根证书：不退回 caSha256 字符串，也不退回节点/广播值
       await trust.trustServer(
         serverId: 'server-1',
         baseUrl: 'https://192.168.1.4:8443',
         rootCaPem: 'not a pem',
-        caSha256: rotated,
+        caSha256: _expectedHex,
       );
       info = resolveServerCertificateInfo(
         nodeStore: nodes,
         trustedServerStore: trust,
       )!;
-      expect(info.fingerprint, rotated);
+      expect(info.fingerprint, isNull);
       expect(notified, 2);
     });
   });
@@ -176,6 +174,24 @@ void main() {
     await tester.pump();
     expect(copied, _expectedDisplay);
     expect(find.text('证书指纹已复制'), findsOneWidget);
+  });
+
+  testWidgets('已连接但无已配对根证书时也只提示', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ServerCertificateFingerprintTile(
+            resolver: () => const ServerCertificateInfo(
+              serverName: 'MiniNAS',
+              serverUrl: 'https://192.168.1.4:8443',
+              fingerprint: null,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('连接服务器后显示'), findsOneWidget);
+    expect(find.byTooltip('复制指纹'), findsNothing);
   });
 
   testWidgets('未连接时提示', (tester) async {

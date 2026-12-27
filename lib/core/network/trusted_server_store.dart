@@ -13,7 +13,13 @@ class TrustedServerRecord {
     this.leafSha256,
     required this.lastBaseUrl,
     required this.hosts,
+    this.pinSource = '',
   });
+
+  /// 根证书是怎么固定下来的：[pinSourceQr] 扫码配对（与二维码里的指纹核验过），
+  /// [pinSourceCredential] 账号密码注册（首次信任，未与带外指纹核验），空 = 旧记录未知。
+  static const pinSourceQr = 'qr';
+  static const pinSourceCredential = 'credential';
 
   final String serverId;
   final String serverName;
@@ -22,6 +28,7 @@ class TrustedServerRecord {
   final String? leafSha256;
   final String lastBaseUrl;
   final List<String> hosts;
+  final String pinSource;
 
   factory TrustedServerRecord.fromJson(Map<String, dynamic> json) {
     final hostsValue = json['hosts'];
@@ -36,6 +43,7 @@ class TrustedServerRecord {
       leafSha256: json['leafSha256'] as String?,
       lastBaseUrl: json['lastBaseUrl'] as String? ?? '',
       hosts: hosts,
+      pinSource: json['pinSource'] as String? ?? '',
     );
   }
 
@@ -48,6 +56,7 @@ class TrustedServerRecord {
       'leafSha256': leafSha256,
       'lastBaseUrl': lastBaseUrl,
       'hosts': hosts,
+      'pinSource': pinSource,
     };
   }
 
@@ -67,6 +76,7 @@ class TrustedServerRecord {
       leafSha256: leafSha256 ?? this.leafSha256,
       lastBaseUrl: lastBaseUrl ?? this.lastBaseUrl,
       hosts: hosts ?? this.hosts,
+      pinSource: pinSource,
     );
   }
 }
@@ -152,6 +162,7 @@ class TrustedServerStore {
     required String rootCaPem,
     required String caSha256,
     String? leafSha256,
+    String pinSource = '',
   }) async {
     await initialize();
     final host = _tryReadHost(baseUrl);
@@ -170,6 +181,7 @@ class TrustedServerStore {
       leafSha256: leafSha256,
       lastBaseUrl: baseUrl,
       hosts: normalizedHosts,
+      pinSource: pinSource,
     );
     // 这个地址现在属于这台服务端：从其他记录里摘掉，没有地址的旧记录直接丢弃。
     final others = <TrustedServerRecord>[];
